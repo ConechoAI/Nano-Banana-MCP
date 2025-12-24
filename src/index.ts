@@ -21,6 +21,13 @@ import os from "os";
 // Load environment variables
 dotenvConfig();
 
+const MODELS = {
+  flash: "gemini-2.5-flash-image",
+  pro: "gemini-3-pro-image-preview",
+} as const;
+
+type ModelKey = keyof typeof MODELS;
+
 const ConfigSchema = z.object({
   geminiApiKey: z.string().min(1, "Gemini API key is required"),
 });
@@ -33,8 +40,12 @@ class NanoBananaMCP {
   private config: Config | null = null;
   private lastImagePath: string | null = null;
   private configSource: 'environment' | 'config_file' | 'not_configured' = 'not_configured';
+  private model: string;
 
   constructor() {
+    const modelKey = (process.env.NANOBANANA_MODEL as ModelKey) || "flash";
+    this.model = MODELS[modelKey] || MODELS.flash;
+
     this.server = new Server(
       {
         name: "nano-banana-mcp",
@@ -220,7 +231,7 @@ class NanoBananaMCP {
     
     try {
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: this.model,
         contents: prompt,
       });
       
@@ -265,7 +276,7 @@ class NanoBananaMCP {
       }
       
       // Build response content
-      let statusText = `🎨 Image generated with nano-banana (Gemini 2.5 Flash Image)!\n\nPrompt: "${prompt}"`;
+      let statusText = `🎨 Image generated with nano-banana (${this.model})!\n\nPrompt: "${prompt}"`;
       
       if (textContent) {
         statusText += `\n\nDescription: ${textContent}`;
@@ -353,7 +364,7 @@ class NanoBananaMCP {
       
       // Use new API format with multiple images and text
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: this.model,
         contents: [
           {
             parts: imageParts
