@@ -585,8 +585,9 @@ class NanoBananaMCP {
       const cwd = process.cwd();
       const homeDir = os.homedir();
       
-      // If in system directories, use home directory instead
-      if (cwd.startsWith('/usr/') || cwd.startsWith('/opt/') || cwd.startsWith('/var/')) {
+      // If cwd is root or in system directories, use home directory instead
+      // This handles MCP clients like Claude Desktop that spawn processes with cwd=/
+      if (cwd === '/' || cwd.startsWith('/usr/') || cwd.startsWith('/opt/') || cwd.startsWith('/var/')) {
         return path.join(homeDir, 'nano-banana-images');
       }
       
