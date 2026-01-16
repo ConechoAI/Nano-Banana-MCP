@@ -33,6 +33,7 @@ class NanoBananaMCP {
   private config: Config | null = null;
   private lastImagePath: string | null = null;
   private configSource: 'environment' | 'config_file' | 'not_configured' = 'not_configured';
+  private modelName: string = 'gemini-2.5-flash-image';
 
   constructor() {
     this.server = new Server(
@@ -220,7 +221,7 @@ class NanoBananaMCP {
     
     try {
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: this.modelName,
         contents: prompt,
       });
       
@@ -353,7 +354,7 @@ class NanoBananaMCP {
       
       // Use new API format with multiple images and text
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: this.modelName,
         contents: [
           {
             parts: imageParts
@@ -602,6 +603,12 @@ class NanoBananaMCP {
   }
 
   private async loadConfig(): Promise<void> {
+    // Load model name from environment variable if provided
+    const envModelName = process.env.NANO_BANANA_MCP_MODEL;
+    if (envModelName) {
+      this.modelName = envModelName;
+    }
+
     // Try to load from environment variable first
     const envApiKey = process.env.GEMINI_API_KEY;
     if (envApiKey) {
