@@ -42,12 +42,14 @@ Add this to your Claude Code MCP settings:
       "command": "npx",
       "args": ["nano-banana-mcp"],
       "env": {
-        "GEMINI_API_KEY": "your-gemini-api-key-here"
+        "GEMINI_API_KEY": "your-gemini-api-key-here",
+        "NANO_BANANA_MCP_MODEL": "gemini-2.5-flash-image-preview"
       }
     }
   }
 }
 ```
+Note: `NANO_BANANA_MCP_MODEL` is optional. If not specified, it defaults to `gemini-2.5-flash-image-preview`.
 
 **Option B: Without environment variable**
 ```json
@@ -87,11 +89,13 @@ Add to your Cursor MCP configuration:
     "command": "npx",
     "args": ["nano-banana-mcp"],
     "env": {
-      "GEMINI_API_KEY": "your-gemini-api-key-here"
+      "GEMINI_API_KEY": "your-gemini-api-key-here",
+      "NANO_BANANA_MCP_MODEL": "gemini-2.0-flash-exp"
     }
   }
 }
 ```
+Note: `NANO_BANANA_MCP_MODEL` is optional. If not specified, it defaults to `gemini-2.0-flash-exp`.
 
 **Option B: Without environment variable**
 ```json
@@ -121,17 +125,21 @@ If you're using a different MCP client, you can configure nano-banana-mcp using 
     "command": "npx",
     "args": ["nano-banana-mcp"],
     "env": {
-      "GEMINI_API_KEY": "your-gemini-api-key-here"
+      "GEMINI_API_KEY": "your-gemini-api-key-here",
+      "NANO_BANANA_MCP_MODEL": "gemini-2.5-flash-image-preview"
     }
   }
 }
 ```
+Note: `NANO_BANANA_MCP_MODEL` is optional. If not specified, it defaults to `gemini-2.5-flash-image-preview`.
 
 **Method B: System Environment Variable**
 ```bash
 export GEMINI_API_KEY="your-gemini-api-key-here"
+export NANO_BANANA_MCP_MODEL="gemini-2.5-flash-image-preview"  # Optional
 npx nano-banana-mcp
 ```
+Note: `NANO_BANANA_MCP_MODEL` is optional. If not specified, it defaults to `gemini-2.5-flash-image-preview`.
 
 **Method C: Using the Configure Tool**
 ```bash

@@ -33,7 +33,7 @@ class NanoBananaMCP {
   private config: Config | null = null;
   private lastImagePath: string | null = null;
   private configSource: 'environment' | 'config_file' | 'not_configured' = 'not_configured';
-  private modelName: string = 'gemini-2.5-flash-image';
+  private modelName: string = 'gemini-2.5-flash-image-preview';
 
   constructor() {
     this.server = new Server(
