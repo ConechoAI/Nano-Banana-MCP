@@ -189,6 +189,29 @@ Check if the API key is configured.
 get_configuration_status()
 ```
 
+## 🎛️ Model Selection
+
+By default the server uses `gemini-2.5-flash-image`. To use a different image-capable Gemini model, set the `GEMINI_MODEL` environment variable alongside `GEMINI_API_KEY`:
+
+```json
+{
+  "mcpServers": {
+    "nano-banana": {
+      "command": "npx",
+      "args": ["nano-banana-mcp"],
+      "env": {
+        "GEMINI_API_KEY": "your-gemini-api-key-here",
+        "GEMINI_MODEL": "gemini-3-pro-image-preview"
+      }
+    }
+  }
+}
+```
+
+Run `curl "https://generativelanguage.googleapis.com/v1beta/models?key=$GEMINI_API_KEY"` to list models your key can access. Any model whose `supportedGenerationMethods` includes `generateContent` and that returns image parts will work here.
+
+> **Note**: previous versions hardcoded `gemini-2.5-flash-image-preview`. That model name was retired from the v1beta API and now returns `404 NOT_FOUND`. The stable replacement is `gemini-2.5-flash-image` (used by default).
+
 ## ⚙️ Configuration Priority
 
 The MCP server loads your API key in the following priority order:
