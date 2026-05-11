@@ -21,6 +21,11 @@ import os from "os";
 // Load environment variables
 dotenvConfig();
 
+// Model selection. Override via GEMINI_MODEL env var (e.g. "gemini-3-pro-image-preview").
+// Default is the current stable image model; the previous hardcoded "gemini-2.5-flash-image-preview"
+// was removed from the v1beta API and returns 404 NOT_FOUND.
+const DEFAULT_MODEL = process.env.GEMINI_MODEL ?? "gemini-2.5-flash-image";
+
 const ConfigSchema = z.object({
   geminiApiKey: z.string().min(1, "Gemini API key is required"),
 });
@@ -220,7 +225,7 @@ class NanoBananaMCP {
     
     try {
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: DEFAULT_MODEL,
         contents: prompt,
       });
       
@@ -353,7 +358,7 @@ class NanoBananaMCP {
       
       // Use new API format with multiple images and text
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: DEFAULT_MODEL,
         contents: [
           {
             parts: imageParts
