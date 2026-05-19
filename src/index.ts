@@ -18,6 +18,8 @@ import path from "path";
 import { config as dotenvConfig } from "dotenv";
 import os from "os";
 
+const DEFAULT_MODEL = "gemini-2.5-flash-image";
+
 // Load environment variables
 dotenvConfig();
 
@@ -220,7 +222,7 @@ class NanoBananaMCP {
     
     try {
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: process.env.NANOBANANA_MODEL || DEFAULT_MODEL,
         contents: prompt,
       });
       
@@ -353,7 +355,7 @@ class NanoBananaMCP {
       
       // Use new API format with multiple images and text
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: process.env.NANOBANANA_MODEL || DEFAULT_MODEL,
         contents: [
           {
             parts: imageParts
@@ -585,8 +587,8 @@ class NanoBananaMCP {
       const cwd = process.cwd();
       const homeDir = os.homedir();
       
-      // If in system directories, use home directory instead
-      if (cwd.startsWith('/usr/') || cwd.startsWith('/opt/') || cwd.startsWith('/var/')) {
+      // If cwd is the root or a system directory, use home directory instead
+      if (cwd === '/' || cwd.startsWith('/usr/') || cwd.startsWith('/opt/') || cwd.startsWith('/var/')) {
         return path.join(homeDir, 'nano-banana-images');
       }
       
