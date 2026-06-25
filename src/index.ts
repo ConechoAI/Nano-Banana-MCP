@@ -32,6 +32,7 @@ class NanoBananaMCP {
   private genAI: GoogleGenAI | null = null;
   private config: Config | null = null;
   private lastImagePath: string | null = null;
+  private lastVideoPath: string | null = null;
   private configSource: 'environment' | 'config_file' | 'not_configured' = 'not_configured';
 
   constructor() {
@@ -77,6 +78,46 @@ class NanoBananaMCP {
                 prompt: {
                   type: "string",
                   description: "Text prompt describing the NEW image to create from scratch",
+                },
+              },
+              required: ["prompt"],
+            },
+          },
+          {
+            name: "generate_video",
+            description: "Generate a short NEW video from a text prompt using Google's Veo video generation model. Optionally provide one imagePath to use as the first frame.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                prompt: {
+                  type: "string",
+                  description: "Text prompt describing the video to generate",
+                },
+                imagePath: {
+                  type: "string",
+                  description: "Optional local image path to use as the first frame for image-to-video generation",
+                },
+                aspectRatio: {
+                  type: "string",
+                  enum: ["16:9", "9:16"],
+                  description: "Optional video aspect ratio. Defaults to the model default.",
+                },
+                durationSeconds: {
+                  type: "number",
+                  description: "Optional video duration in seconds, where supported by the selected Veo model.",
+                },
+                resolution: {
+                  type: "string",
+                  enum: ["720p", "1080p"],
+                  description: "Optional output resolution, where supported by the selected Veo model.",
+                },
+                negativePrompt: {
+                  type: "string",
+                  description: "Optional description of what should not appear in the video.",
+                },
+                model: {
+                  type: "string",
+                  description: "Optional Veo model override. Defaults to NANOBANANA_VIDEO_MODEL or veo-3.1-fast-generate-001.",
                 },
               },
               required: ["prompt"],
@@ -158,6 +199,9 @@ class NanoBananaMCP {
           
           case "generate_image":
             return await this.generateImage(request);
+
+          case "generate_video":
+            return await this.generateVideo(request);
           
           case "edit_image":
             return await this.editImage(request);
@@ -220,7 +264,7 @@ class NanoBananaMCP {
     
     try {
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: process.env.NANOBANANA_MODEL || "gemini-3-pro-image",
         contents: prompt,
       });
       
@@ -300,6 +344,116 @@ class NanoBananaMCP {
     }
   }
 
+  private async generateVideo(request: CallToolRequest): Promise<CallToolResult> {
+    if (!this.ensureConfigured()) {
+      throw new McpError(ErrorCode.InvalidRequest, "Gemini API token not configured. Use configure_gemini_token first.");
+    }
+
+    const {
+      prompt,
+      imagePath,
+      aspectRatio,
+      durationSeconds,
+      resolution,
+      negativePrompt,
+      model,
+    } = request.params.arguments as {
+      prompt: string;
+      imagePath?: string;
+      aspectRatio?: "16:9" | "9:16";
+      durationSeconds?: number;
+      resolution?: "720p" | "1080p";
+      negativePrompt?: string;
+      model?: string;
+    };
+
+    const selectedModel = model || process.env.NANOBANANA_VIDEO_MODEL || "veo-3.1-fast-generate-001";
+
+    try {
+      const params: any = {
+        model: selectedModel,
+        prompt,
+      };
+
+      if (imagePath) {
+        const imageBuffer = await fs.readFile(imagePath);
+        params.image = {
+          imageBytes: imageBuffer.toString("base64"),
+          mimeType: this.getMimeType(imagePath),
+        };
+      }
+
+      const config: Record<string, unknown> = {};
+      if (aspectRatio) config.aspectRatio = aspectRatio;
+      if (typeof durationSeconds === "number") config.durationSeconds = durationSeconds;
+      if (resolution) config.resolution = resolution;
+      if (negativePrompt) config.negativePrompt = negativePrompt;
+      if (Object.keys(config).length > 0) {
+        params.config = config;
+      }
+
+      let operation = await this.genAI!.models.generateVideos(params);
+      const startedAt = Date.now();
+      const timeoutMs = Number(process.env.NANOBANANA_VIDEO_TIMEOUT_MS || 10 * 60 * 1000);
+      const pollMs = Number(process.env.NANOBANANA_VIDEO_POLL_MS || 10 * 1000);
+
+      while (!operation.done) {
+        if (Date.now() - startedAt > timeoutMs) {
+          throw new Error(`Timed out waiting for video generation after ${Math.round(timeoutMs / 1000)} seconds. Operation: ${operation.name || "unknown"}`);
+        }
+
+        await this.sleep(pollMs);
+        operation = await this.genAI!.operations.getVideosOperation({ operation });
+      }
+
+      if (operation.error) {
+        throw new Error(`Video generation failed: ${JSON.stringify(operation.error)}`);
+      }
+
+      const generatedVideo = operation.response?.generatedVideos?.[0]?.video;
+      if (!generatedVideo) {
+        throw new Error("Video generation completed without a downloadable video.");
+      }
+
+      const videosDir = this.getVideosDirectory();
+      await fs.mkdir(videosDir, { recursive: true, mode: 0o755 });
+
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const randomId = Math.random().toString(36).substring(2, 8);
+      const filePath = path.join(videosDir, `generated-${timestamp}-${randomId}.mp4`);
+
+      await this.genAI!.files.download({
+        file: generatedVideo,
+        downloadPath: filePath,
+      });
+
+      this.lastVideoPath = filePath;
+
+      const statusText = [
+        `🎬 Video generated with ${selectedModel}!`,
+        "",
+        `Prompt: "${prompt}"`,
+        imagePath ? `Source image: ${imagePath}` : "",
+        `Saved to: ${filePath}`,
+        operation.name ? `Operation: ${operation.name}` : "",
+      ].filter(Boolean).join("\n");
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: statusText,
+          },
+        ],
+      };
+    } catch (error) {
+      throw new McpError(
+        ErrorCode.InternalError,
+        `Failed to generate video: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
   private async editImage(request: CallToolRequest): Promise<CallToolResult> {
     if (!this.ensureConfigured()) {
       throw new McpError(ErrorCode.InvalidRequest, "Gemini API token not configured. Use configure_gemini_token first.");
@@ -353,7 +507,7 @@ class NanoBananaMCP {
       
       // Use new API format with multiple images and text
       const response = await this.genAI!.models.generateContent({
-        model: "gemini-2.5-flash-image-preview",
+        model: process.env.NANOBANANA_MODEL || "gemini-3-pro-image",
         contents: [
           {
             parts: imageParts
@@ -585,13 +739,32 @@ class NanoBananaMCP {
       const cwd = process.cwd();
       const homeDir = os.homedir();
       
-      // If in system directories, use home directory instead
-      if (cwd.startsWith('/usr/') || cwd.startsWith('/opt/') || cwd.startsWith('/var/')) {
+      // If in system directories or root, use home directory instead
+      if (cwd === '/' || cwd.startsWith('/usr/') || cwd.startsWith('/opt/') || cwd.startsWith('/var/')) {
         return path.join(homeDir, 'nano-banana-images');
       }
-      
+
       return path.join(cwd, 'generated_imgs');
     }
+  }
+
+  private getVideosDirectory(): string {
+    const platform = os.platform();
+
+    if (platform === 'win32') {
+      return path.join(os.homedir(), 'Documents', 'nano-banana-videos');
+    }
+
+    const cwd = process.cwd();
+    if (cwd === '/' || cwd.startsWith('/usr/') || cwd.startsWith('/opt/') || cwd.startsWith('/var/')) {
+      return path.join(os.homedir(), 'nano-banana-videos');
+    }
+
+    return path.join(cwd, 'generated_videos');
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private async saveConfig(): Promise<void> {
